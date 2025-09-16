@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>APL Ticketsystem – Demo v4</title>
+  <meta name="description" content="APL Ticketsystem Demo v4: modernes UI, Rollen & Ticket-Zugriffsrechte, Diagramme, CSV, Modal, DUT-Nummer." />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for dashboard charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Font Awesome (icons) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <style>
+    :root{
+      --brand:#c01818;
+      --ink:#0b1324;
+      --ink-2:#111827;
+      --muted:#6b7280;
+      --card:#ffffff;
+      --bg:#f5f7fb;
+    }
+    body{background:radial-gradient(1200px 600px at 10% -10%, #ffe5e5 0%, transparent 50%), radial-gradient(900px 500px at 110% 0%, #e8ecff 0%, transparent 50%), var(--bg);}
+    .brand-grad{background:linear-gradient(135deg,var(--brand),#0f172a)}
+    .glass{background:rgba(255,255,255,.75); backdrop-filter:saturate(140%) blur(8px);}
+    .chip{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.15rem .6rem;font-size:.75rem;font-weight:600}
+    .chip-gray{background:#eef2ff;color:#3730a3}
+    .chip-blue{background:#dbeafe;color:#1e40af}
+    .chip-amber{background:#fef3c7;color:#92400e}
+    .chip-green{background:#dcfce7;color:#065f46}
+    .chip-red{background:#fee2e2;color:#991b1b}
+    .fade-in{animation:fade .24s ease-out}
+    @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+    .modal-backdrop{background:rgba(17,24,39,.6)}
+    .card{box-shadow:0 10px 30px rgba(2,8,23,.08)}
+    .apllogo{width:32px;height:32px}
+  </style>
+</head>
+<body class="text-[var(--ink-2)] font-sans">
+  <!-- LOGIN -->
+  <section id="login" class="min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-xl glass rounded-2xl card overflow-hidden fade-in border border-white/60">
+      <div class="brand-grad h-2"></div>
+      <div class="p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <!-- Fresh APL logo (inline SVG, simple 'battery + A' mark) -->
+          <svg class="apllogo" viewBox="0 0 64 64" aria-label="APL Logo" role="img">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c01818"/><stop offset="1" stop-color="#0f172a"/>
+              </linearGradient>
+            </defs>
+            <!-- Battery Outline -->
+            <rect x="6" y="16" rx="8" ry="8" width="48" height="32" fill="url(#g)"></rect>
+            <rect x="50" y="24" width="8" height="16" rx="3" fill="#0f172a"></rect>
+            <!-- Stylized 'A' bolt -->
+            <path d="M20 42 L28 22 L36 42 L33 42 L30.5 36 H25.5 L23 42 Z M26.5 33 H29.5 L28 29 Z" fill="white"/>
+          </svg>
+          <div>
+            <h1 class="text-xl font-extrabold">APL Ticketsystem</h1>
+            <p class="text-sm text-[var(--muted)]">Interne Service‑Tickets – Demo v4</p>
+          </div>
+        </div>
+        <label class="block text-sm font-semibold mb-1">Benutzer & Rolle</label>
+        <select id="userSelect" class="w-full border rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[var(--brand)] mb-4"></select>
+        <button id="btnLogin" class="w-full py-3 rounded-xl text-white font-bold brand-grad hover:opacity-95 active:opacity-90">
+          <i class="fa-solid fa-right-to-bracket mr-2"></i>Einloggen
+        </button>
+        <p class="text-xs text-[var(--muted)] mt-4">Hinweis: Demo setzt Rollenrechte clientseitig durch und simuliert Server-Verhalten.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- APP SHELL -->
+  <section id="app" class="hidden min-h-screen">
+    <!-- Topbar -->
+    <header class="sticky top-0 z-30 glass backdrop-blur border-b border-white/60">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <svg class="apllogo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c01818"/><stop offset="1" stop-color="#0f172a"/></linearGradient></defs><rect x="6" y="16" rx="8" ry="8" width="48" height="32" fill="url(#g2)"></rect><rect x="50" y="24" width="8" height="16" rx="3" fill="#0f172a"></rect><path d="M20 42 L28 22 L36 42 L33 42 L30.5 36 H25.5 L23 42 Z M26.5 33 H29.5 L28 29 Z" fill="white"/></svg>
+          <div class="font-extrabold">APL Ticketsystem</div>
+          <span class="text-sm text-[var(--muted)] hidden md:inline">| Demo v4</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="activeUserBadge" class="chip chip-gray"></span>
+          <button id="btnLogout" class="px-3 py-2 rounded-lg border hover:bg-white"><i class="fa-solid fa-arrow-right-from-bracket mr-2"></i>Logout</button>
+        </div>
+      </div>
+      <!-- Tabs -->
+      <nav class="border-t bg-white/70 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 overflow-x-auto">
+          <ul id="tabs" class="flex gap-1 py-2 text-sm font-semibold">
+            <li><button data-tab="dashboard" class="tab active px-3 py-2 rounded-lg hover:bg-white">Dashboard</button></li>
+            <li><button data-tab="tickets" class="tab px-3 py-2 rounded-lg hover:bg-white">Tickets</button></li>
+            <li><button data-tab="create" class="tab px-3 py-2 rounded-lg hover:bg-white">Beleg erstellen</button></li>
+            <li><button data-tab="dut" class="tab px-3 py-2 rounded-lg hover:bg-white">APL‑Laufzettel</button></li>
+            <li><button data-tab="admin" class="tab px-3 py-2 rounded-lg hover:bg-white">Administration</button></li>
+          </ul>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main -->
+    <main class="max-w-7xl mx-auto p-4 space-y-6">
+      <!-- DASHBOARD -->
+      <section id="view-dashboard" class="fade-in space-y-4">
+        <!-- KPI cards -->
+        <div class="grid md:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-4 card">
+            <div class="text-sm text-[var(--muted)]">Alle Tickets</div>
+            <div id="metricAll" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 card">
+            <div class="text-sm text-[var(--muted)]">Offen</div>
+            <div id="metricOpen" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 card">
+            <div class="text-sm text-[var(--muted)]">Meine Tickets</div>
+            <div id="metricMine" class="text-3xl font-extrabold">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 card">
+            <div class="text-sm text-[var(--muted)]">SLA Durchschnitt</div>
+            <div id="metricSLA" class="text-3xl font-extrabold">4.2 h</div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 bg-white rounded-2xl p-4 card">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-bold">Ticket-Statistiken</h2>
+              <button class="text-[var(--brand)] text-sm" data-goto="tickets">alle ansehen →</button>
+            </div>
+            <canvas id="chartStatus" aria-label="Tickets nach Status" role="img"></canvas>
+          </div>
+          <div class="bg-white rounded-2xl p-4 card">
+            <h2 class="font-bold mb-2">Prioritäten</h2>
+            <canvas id="chartPrio" aria-label="Tickets nach Priorität" role="img"></canvas>
+          </div>
+        </div>
+
+        <!-- Bottom row: Recent & Permissions -->
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 bg-white rounded-2xl p-4 card">
+            <h2 class="font-bold mb-2">Aktuelle Tickets</h2>
+            <ul id="recentList" class="divide-y"></ul>
+          </div>
+          <div class="bg-white rounded-2xl p-4 card">
+            <h2 class="font-bold mb-2">Rollen & Rechte</h2>
+            <div id="permView" class="text-sm text-[var(--muted)] space-y-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TICKETS LIST -->
+      <section id="view-tickets" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 card">
+          <div class="flex flex-col md:flex-row md:items-end gap-3 mb-3">
+            <div class="flex-1">
+              <label class="text-xs font-semibold">Suche</label>
+              <input id="q" class="w-full border rounded-xl p-2" placeholder="ID, Titel, Beschreibung, Person, Tag, DUT…" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Status</label>
+              <select id="fStatus" class="border rounded-xl p-2 min-w-[12rem]"></select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Priorität</label>
+              <select id="fPrio" class="border rounded-xl p-2 min-w-[12rem]"></select>
+            </div>
+            <button id="btnExportCSV" class="px-4 py-2 rounded-xl border hover:bg-gray-50"><i class="fa-solid fa-file-csv mr-2"></i>CSV</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-[var(--muted)]">
+                  <th class="py-2 pr-4"><button data-sort="id" class="hover:underline">ID</button></th>
+                  <th class="py-2 pr-4"><button data-sort="title" class="hover:underline">Titel</button></th>
+                  <th class="py-2 pr-4">Requester</th>
+                  <th class="py-2 pr-4">Assignee</th>
+                  <th class="py-2 pr-4">Status</th>
+                  <th class="py-2 pr-4">Prio</th>
+                  <th class="py-2 pr-4"><button data-sort="due_date" class="hover:underline">Fällig</button></th>
+                  <th class="py-2 pr-4">DUT</th>
+                  <th class="py-2 pr-4">Aktion</th>
+                </tr>
+              </thead>
+              <tbody id="ticketRows" class="align-top"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CREATE TICKET -->
+      <section id="view-create" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 card">
+          <h2 class="font-bold mb-3">Neues Ticket</h2>
+          <form id="createForm" class="grid md:grid-cols-2 gap-4" onsubmit="return false;">
+            <div>
+              <label class="text-xs font-semibold">Titel</label>
+              <input name="title" class="w-full border rounded-xl p-2" required>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Priorität</label>
+              <select name="prio" class="w-full border rounded-xl p-2"></select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Kategorie</label>
+              <input name="category" class="w-full border rounded-xl p-2" placeholder="Hardware, Software, Netzwerk…">
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Fälligkeitsdatum</label>
+              <input type="date" name="due" class="w-full border rounded-xl p-2">
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold">Beschreibung</label>
+              <textarea name="desc" class="w-full border rounded-xl p-3 min-h-[120px]"></textarea>
+            </div>
+            <div>
+              <label class="text-xs font-semibold">Tags (Komma‑getrennt)</label>
+              <input name="tags" class="w-full border rounded-xl p-2" placeholder="vpn, outlook, hardware">
+            </div>
+            <div>
+              <label class="text-xs font-semibold">DUT‑Nummer (Seriennummer)</label>
+              <input name="dut" class="w-full border rounded-xl p-2" placeholder="DUT-000000-2025">
+            </div>
+            <div class="md:col-span-2">
+              <label class="text-xs font-semibold">Zugriff</label>
+              <div class="text-xs text-[var(--muted)] mb-1">Wer darf dieses Ticket sehen? (Rollen und/oder Benutzer)</div>
+              <div class="grid md:grid-cols-2 gap-2">
+                <select name="allow_roles" multiple class="border rounded-xl p-2"></select>
+                <select name="allow_users" multiple class="border rounded-xl p-2"></select>
+              </div>
+              <div class="text-xs text-[var(--muted)] mt-1">Tipp: <em>Super Admin</em> sieht immer alles.</div>
+            </div>
+            <div class="md:col-span-2 flex items-center gap-2">
+              <button id="btnCreateTicket" class="px-4 py-2 rounded-xl text-white brand-grad font-bold"><i class="fa-solid fa-plus mr-2"></i>Erstellen</button>
+              <span class="text-xs text-[var(--muted)]">Nur erlaubt, wenn die aktuelle Rolle <strong>create</strong> darf.</span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- APL RUNS (Placeholder-View) -->
+      <section id="view-dut" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 card">
+          <h2 class="font-bold mb-3">APL‑Laufzettel</h2>
+          <p class="text-sm text-[var(--muted)] mb-3">Beispiel-Inhalte: Stationen-Board, Unterschriften, PDF‑Export, Audit‑Log.</p>
+        </div>
+      </section>
+
+      <!-- ADMIN -->
+      <section id="view-admin" class="hidden fade-in">
+        <div class="bg-white rounded-2xl p-4 card">
+          <h2 class="font-bold mb-3">Administration</h2>
+          <p class="text-sm text-[var(--muted)] mb-4">Sichtbar, wenn die Rolle <strong>users.read</strong> darf.</p>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left text-[var(--muted)]">
+                  <th class="py-2 pr-4">ID</th>
+                  <th class="py-2 pr-4">Name</th>
+                  <th class="py-2 pr-4">Rolle</th>
+                </tr>
+              </thead>
+              <tbody id="userRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- DETAILS MODAL -->
+  <div id="modal" class="hidden fixed inset-0 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl card w-full max-w-2xl overflow-hidden fade-in">
+      <div class="brand-grad h-2"></div>
+      <div class="p-4">
+        <div class="flex items-start justify-between">
+          <h3 id="modalTitle" class="text-lg font-extrabold">Ticket</h3>
+          <button id="btnCloseModal" class="p-2 rounded-lg hover:bg-gray-100"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="modalBody" class="text-sm text-[var(--muted)] leading-relaxed"></div>
+        <div id="modalTags" class="mt-3 flex flex-wrap gap-2"></div>
+        <div class="mt-4 grid md:grid-cols-2 gap-4">
+          <div>
+            <h4 class="font-bold mb-2">Aktionen</h4>
+            <div id="actionBtns" class="flex flex-wrap gap-2"></div>
+          </div>
+          <div>
+            <h4 class="font-bold mb-2">Anhänge</h4>
+            <div id="dropZone" class="border-2 border-dashed rounded-xl p-4 text-center text-sm text-[var(--muted)]">
+              <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Datei hierher ziehen oder klicken
+              <input id="fileInput" type="file" class="hidden" multiple>
+            </div>
+            <ul id="fileList" class="mt-2 text-sm"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="p-3 flex justify-end gap-2 border-t">
+        <button id="btnSaveChanges" class="px-4 py-2 rounded-xl text-white brand-grad font-bold hidden"><i class="fa-solid fa-floppy-disk mr-2"></i>Speichern</button>
+        <button id="btnCloseModal2" class="px-4 py-2 rounded-xl border hover:bg-gray-50">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toasts" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+  <script>
+    // ---------- Demo Users ----------
+    const demoUsers = [
+      {id: 1, first_name: 'Max',   last_name: 'Administrator', role_name: 'Super Admin', role_id: 1},
+      {id: 2, first_name: 'Sarah', last_name: 'Weber',         role_name: 'IT Manager',  role_id: 2},
+      {id: 3, first_name: 'Tom',   last_name: 'Mueller',       role_name: 'Support Agent', role_id: 3},
+      {id: 4, first_name: 'Lisa',  last_name: 'Schmidt',       role_name: 'Support Agent', role_id: 3},
+      {id: 5, first_name: 'Michael', last_name: 'Wagner',      role_name: 'Team Lead',   role_id: 4},
+      {id: 6, first_name: 'Anna',  last_name: 'Klein',         role_name: 'Employee',    role_id: 5},
+      {id: 7, first_name: 'Peter', last_name: 'Schulz',        role_name: 'Client',      role_id: 6}
+    ];
+
+    const roles = {
+      1: { name: 'Super Admin', permissions: { tickets:{create:true,read:true,update:true,delete:true,assign:true}, users:{create:true,read:true,update:true,delete:true}, reports:{view:true,export:true}, settings:{manage:true} } },
+      2: { name: 'IT Manager', permissions: { tickets:{create:true,read:true,update:true,assign:true}, users:{read:true}, reports:{view:true} } },
+      3: { name: 'Support Agent', permissions: { tickets:{create:false,read:true,update:true,assign:false} } },
+      4: { name: 'Team Lead', permissions: { tickets:{create:true,read:true,update:true,assign:true} } },
+      5: { name: 'Employee', permissions: { tickets:{create:true,read:true,update:false,assign:false} } },
+      6: { name: 'Client', permissions: { tickets:{create:true,read:true,update:false,assign:false} } },
+    };
+
+    // ---------- Status & Prio ----------
+    const statuses = [
+      {id: 1, name: 'Neu', color: '#6b7280'},
+      {id: 2, name: 'In Bearbeitung', color: '#2563eb'},
+      {id: 3, name: 'Warten auf Antwort', color: '#d97706'},
+      {id: 4, name: 'Warten auf Genehmigung', color: '#7c3aed'},
+      {id: 5, name: 'Geschlossen', color: '#059669'}
+    ];
+    const priorities = [
+      {id: 1, name: 'Kritisch', color: '#dc2626'},
+      {id: 2, name: 'Hoch', color: '#ea580c'},
+      {id: 3, name: 'Normal', color: '#059669'},
+      {id: 4, name: 'Niedrig', color: '#6b7280'}
+    ];
+
+    // ---------- Helpers ----------
+    const el = sel => document.querySelector(sel);
+    const els = sel => [...document.querySelectorAll(sel)];
+    const fmtDate = iso => iso? new Date(iso).toLocaleDateString('de-DE') : '-';
+    const chip = (text,color) => `<span class="chip" style="background:${color}20;color:${color}">${text}</span>`;
+    const userFullName = u => `${u.first_name} ${u.last_name}`;
+
+    function randomId(){
+      const pad = n => n.toString().padStart(2,'0');
+      const d = new Date();
+      const stamp = `${d.getUTCFullYear()}${pad(d.getUTCMonth()+1)}${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+      const rnd = Math.floor(1000+Math.random()*9000);
+      return `ID-${stamp}-${rnd}`;
+    }
+
+    // Access control: Super Admin sees all. Otherwise, must match allowed_roles OR allowed_users.
+    function hasAccess(user, ticket){
+      if(!user) return false;
+      if(user.role_id === 1) return true;
+      const ar = new Set(ticket.allowed_roles||[]);
+      const au = new Set(ticket.allowed_users||[]);
+      return ar.has(user.role_id) || au.has(user.id);
+    }
+
+    // ---------- Demo Tickets (seed + generate more) ----------
+    const seedTickets = [
+      { id: randomId(), title: 'Laptop startet nicht', desc: 'Schwarzer Bildschirm nach Windows Update.', prio:'Kritisch', prioColor:'#dc2626', status:'In Bearbeitung', statusColor:'#2563eb', category:'Hardware', requester: 'Anna Klein', assignee: 'Tom Mueller', created_at:'2024-12-08T09:15:00Z', due_date:'2024-12-10T09:00:00Z', tags:['hardware','laptop'], dut:'DUT-000321-2025', allowed_roles:[2,3,4], allowed_users:[] },
+      { id: randomId(), title: 'Outlook Sync defekt', desc: 'Posteingang aktualisiert nicht.', prio:'Hoch', prioColor:'#ea580c', status:'In Bearbeitung', statusColor:'#2563eb', category:'Software', requester: 'Peter Schulz', assignee: 'Lisa Schmidt', created_at:'2024-12-08T11:30:00Z', due_date:'2024-12-12T16:00:00Z', tags:['email','outlook'], dut:'DUT-000322-2025', allowed_roles:[2,3,4], allowed_users:[] },
+      { id: randomId(), title: 'Neuer Mitarbeiter', desc: 'Zugänge einrichten: E‑Mail, AD, VPN.', prio:'Normal', prioColor:'#059669', status:'Neu', statusColor:'#6b7280', category:'Software', requester: 'Sarah Weber', assignee: 'Tom Mueller', created_at:'2024-12-07T16:20:00Z', due_date:'2024-12-15T08:00:00Z', tags:['onboarding'], dut:'DUT-000323-2025', allowed_roles:[2,4], allowed_users:[3] },
+      { id: randomId(), title: 'Drucker weiße Seiten', desc: 'Canon druckt leer. Toner neu.', prio:'Hoch', prioColor:'#ea580c', status:'Warten auf Antwort', statusColor:'#d97706', category:'Hardware', requester: 'Anna Klein', assignee: 'Nicht zugewiesen', created_at:'2024-12-08T13:45:00Z', due_date:'2024-12-11T14:00:00Z', tags:['printer','canon'], dut:'DUT-000324-2025', allowed_roles:[2,3], allowed_users:[] },
+      { id: randomId(), title: 'VPN bricht ab', desc: 'Disconnect alle 10–15 Minuten.', prio:'Hoch', prioColor:'#ea580c', status:'Neu', statusColor:'#6b7280', category:'Netzwerk', requester: 'Peter Schulz', assignee: 'Lisa Schmidt', created_at:'2024-12-09T07:30:00Z', due_date:'2024-12-13T10:00:00Z', tags:['vpn','network'], dut:'DUT-000325-2025', allowed_roles:[2,3,4], allowed_users:[] }
+    ];
+
+    function randChoice(a){ return a[Math.floor(Math.random()*a.length)]; }
+    const sampleTitles = ['HV-Batterie Testplan','Gateway Firmware Update','WLAN instabil in Halle 3','SAP Rollen anpassen','Build-Server Timeout','TLS Zertifikat erneuern','Sensor-Kalibrierung','Barcode-Scanner defekt','PLC Neustart notwendig','Kamera liefert Rauschen','OPC-UA Endpoint nicht erreichbar','Datensicherung prüfen','Homologation Dokumentation','Ladeinfrastruktur Meldung','CAN-Bus Fehlframes'];
+    const sampleCats = ['Hardware','Software','Netzwerk','Produktion','Security','Quality'];
+    const sampleTags = ['hv','firmware','wifi','sap','ci','tls','sensor','scanner','plc','camera','opcua','backup','homologation','charger','canbus'];
+
+    const moreTickets = [];
+    for(let i=0;i<25;i++){
+      const pr = randChoice(['Kritisch','Hoch','Normal','Niedrig']);
+      const prColor = pr==='Kritisch' ? '#dc2626' : pr==='Hoch' ? '#ea580c' : pr==='Normal' ? '#059669' : '#6b7280';
+      const st = randChoice(['Neu','In Bearbeitung','Warten auf Antwort','Warten auf Genehmigung','Geschlossen']);
+      const stColor = st==='Neu' ? '#6b7280' : st==='In Bearbeitung' ? '#2563eb' : st==='Warten auf Antwort' ? '#d97706' : st==='Warten auf Genehmigung' ? '#7c3aed' : '#059669';
+      const req = userFullName(randChoice(demoUsers));
+      const ass = userFullName(randChoice(demoUsers));
+      const created = new Date(Date.now() - Math.random()*60*24*3600*1000).toISOString();
+      const due = new Date(Date.now() + Math.random()*20*24*3600*1000).toISOString();
+      const title = randChoice(sampleTitles);
+      const cat = randChoice(sampleCats);
+      const taglist = Array.from({length:Math.floor(Math.random()*3)+1},()=>randChoice(sampleTags));
+      const allowRoles = [2,3,4].filter(()=>Math.random()<0.7);
+      const allowUsers = Math.random()<0.2 ? [randChoice(demoUsers).id] : [];
+      const dutnum = `DUT-${String(Math.floor(Math.random()*999999)).padStart(6,'0')}-2025`;
+      moreTickets.push({
+        id: randomId(),
+        title, desc: title + ' – Detailanalyse',
+        prio: pr, prioColor: prColor,
+        status: st, statusColor: stColor,
+        category: cat,
+        requester: req, assignee: ass,
+        created_at: created, due_date: due,
+        tags: taglist, dut: dutnum,
+        allowed_roles: allowRoles, allowed_users: allowUsers
+      });
+    }
+
+    let state = {
+      user: null,
+      tickets: [...seedTickets, ...moreTickets],
+      sort:{key:'created_at',dir:'desc'},
+      filters:{q:'', status:'', prio:''}
+    };
+
+    // ---------- Toasts ----------
+    function showToast(type, msg){
+      const wrap = el('#toasts');
+      const div = document.createElement('div');
+      const base = 'px-4 py-3 rounded-xl shadow bg-white border flex items-start gap-2 min-w-[260px]';
+      const icon = type==='success'? 'fa-circle-check text-green-600' : type==='error'? 'fa-circle-xmark text-red-600' : type==='warning'? 'fa-triangle-exclamation text-amber-600' : 'fa-circle-info text-indigo-600';
+      div.className = base + ' fade-in';
+      div.innerHTML = `<i class="fa-solid ${icon} mt-0.5"></i><div class="text-sm">${msg}</div>`;
+      wrap.appendChild(div);
+      setTimeout(()=>{div.remove();}, 2800);
+    }
+
+    function can(permissionPath){
+      if(!state.user) return false;
+      const perms = roles[state.user.role_id]?.permissions || {};
+      const parts = permissionPath.split('.');
+      let cur = perms;
+      for(const p of parts){ cur = cur?.[p]; if(cur==null) return false; }
+      return cur === true;
+    }
+
+    function visibleTabRules(){
+      const adminBtn = els('[data-tab="admin"]')[0];
+      adminBtn.parentElement.classList.toggle('hidden', !can('users.read'));
+      const createBtn = els('[data-tab="create"]')[0];
+      createBtn.parentElement.classList.toggle('hidden', !can('tickets.create'));
+    }
+
+    // ---------- Login ----------
+    function renderLogin(){
+      const sel = el('#userSelect');
+      sel.innerHTML = demoUsers.map(u=>`<option value="${u.id}">${u.first_name} ${u.last_name} — ${u.role_name}</option>`).join('');
+    }
+
+    el('#btnLogin').addEventListener('click', ()=>{
+      const uid = +el('#userSelect').value;
+      state.user = demoUsers.find(u=>u.id===uid);
+      el('#login').classList.add('hidden');
+      el('#app').classList.remove('hidden');
+      el('#activeUserBadge').textContent = `${state.user.first_name} ${state.user.last_name} · ${roles[state.user.role_id].name}`;
+      visibleTabRules();
+      renderAll();
+      showToast('success', `Eingeloggt als ${roles[state.user.role_id].name}`);
+    });
+
+    el('#btnLogout').addEventListener('click', ()=>{
+      state.user=null; state={...state, user:null};
+      el('#app').classList.add('hidden');
+      el('#login').classList.remove('hidden');
+      showToast('info','Abgemeldet.');
+    });
+
+    // ---------- Tabs ----------
+    els('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+      const tab = btn.dataset.tab;
+      els('.tab').forEach(b=>b.classList.remove('active','bg-white'));
+      btn.classList.add('active','bg-white');
+      ['dashboard','tickets','create','dut','admin'].forEach(id=>{
+        el(`#view-${id}`).classList.toggle('hidden', id!==tab);
+      });
+      if(tab==='tickets') renderTickets();
+      if(tab==='admin') renderAdmin();
+      if(tab==='dashboard') renderCharts();
+      if(tab==='create') renderCreate();
+    }));
+
+    els('[data-goto]').forEach(b=>b.addEventListener('click',()=>{
+      const tab=b.dataset.goto; els('.tab').find(x=>x.dataset.tab===tab).click();
+    }));
+
+    // ---------- Access-Filtered data ----------
+    function userVisibleTickets(){
+      return state.tickets.filter(t => hasAccess(state.user, t));
+    }
+
+    // ---------- Dashboard ----------
+    function renderDashboard(){
+      const list = userVisibleTickets();
+      el('#metricAll').textContent = list.length;
+      const openNames = ['Neu','In Bearbeitung','Warten auf Antwort','Warten auf Genehmigung'];
+      el('#metricOpen').textContent = list.filter(t=>openNames.includes(t.status)).length;
+      const myName = `${state.user.first_name} ${state.user.last_name}`;
+      el('#metricMine').textContent = list.filter(t=> t.assignee===myName || t.requester===myName).length;
+
+      // Recent
+      const sorted = [...list].sort((a,b)=> new Date(b.created_at)-new Date(a.created_at)).slice(0,6);
+      el('#recentList').innerHTML = sorted.map(t=>`
+        <li class="py-2 flex items-center justify-between">
+          <div>
+            <div class="font-semibold">${t.title}</div>
+            <div class="text-xs text-[var(--muted)]">${t.id} • ${t.requester} → ${t.assignee} • DUT: ${t.dut||'-'}</div>
+          </div>
+          <button class="text-[var(--brand)] text-sm" data-open="${t.id}">Details</button>
+        </li>`).join('');
+
+      // Permissions view (tidy list, not raw code)
+      const perm = roles[state.user.role_id].permissions;
+      const lines = [];
+      Object.keys(perm).forEach(area=>{
+        const v = perm[area];
+        if(typeof v==='object'){
+          Object.keys(v).forEach(k=>{ if(v[k]===true) lines.push(`• ${area}.${k}`); });
+        } else if(v===true){ lines.push(`• ${area}`); }
+      });
+      el('#permView').innerHTML = lines.length? lines.map(s=>`<div>${s}</div>`).join('') : '<div class="text-[var(--muted)]">Keine besonderen Rechte</div>';
+    }
+
+    // Charts
+    let chartStatus, chartPrio;
+    function renderCharts(){
+      const list = userVisibleTickets();
+      const byStatus = {'Neu':0,'In Bearbeitung':0,'Warten auf Antwort':0,'Warten auf Genehmigung':0,'Geschlossen':0};
+      const byPrio = {'Kritisch':0,'Hoch':0,'Normal':0,'Niedrig':0};
+      list.forEach(t=>{ byStatus[t.status] = (byStatus[t.status]||0)+1; byPrio[t.prio]=(byPrio[t.prio]||0)+1; });
+
+      const ctxS = document.getElementById('chartStatus').getContext('2d');
+      const ctxP = document.getElementById('chartPrio').getContext('2d');
+      if(chartStatus) chartStatus.destroy();
+      if(chartPrio) chartPrio.destroy();
+
+      chartStatus = new Chart(ctxS, {
+        type: 'bar',
+        data: { labels: Object.keys(byStatus), datasets: [{ label: 'Tickets', data: Object.values(byStatus) }]},
+        options: { responsive:true, plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
+      });
+      chartPrio = new Chart(ctxP, {
+        type: 'doughnut',
+        data: { labels: Object.keys(byPrio), datasets: [{ data: Object.values(byPrio) }]},
+        options: { responsive:true, plugins:{legend:{position:'bottom'}} }
+      });
+    }
+
+    // ---------- Tickets: Filters & Table ----------
+    function applyFilters(tks){
+      const q = state.filters.q.toLowerCase();
+      const status = state.filters.status; const prio = state.filters.prio;
+      return tks.filter(t=>{
+        const text = [t.id,t.title,t.desc,t.requester,t.assignee,(t.tags||[]).join(' '),t.dut||''].join(' ').toLowerCase();
+        const okQ = !q || text.includes(q);
+        const okS = !status || t.status===status;
+        const okP = !prio || t.prio===prio;
+        return okQ && okS && okP;
+      }).sort((a,b)=>{
+        const k = state.sort.key; const dir = state.sort.dir==='asc'?1:-1;
+        let va = a[k]||''; let vb = b[k]||'';
+        if(k.includes('date')){ va=new Date(va).getTime(); vb=new Date(vb).getTime(); }
+        return va>vb? dir: va<vb? -dir: 0;
+      });
+    }
+
+    function renderTickets(){
+      // Fill selects once per open
+      const statusSel = el('#fStatus'); if(!statusSel.dataset.filled){ statusSel.innerHTML = ['<option value="">Alle Status</option>', ...statuses.map(s=>`<option>${s.name}</option>`)].join(''); statusSel.dataset.filled = '1';}
+      const prioSel = el('#fPrio'); if(!prioSel.dataset.filled){ prioSel.innerHTML = ['<option value="">Alle Prioritäten</option>', ...priorities.map(p=>`<option>${p.name}</option>`)].join(''); prioSel.dataset.filled = '1';}
+
+      const rows = el('#ticketRows');
+      const tks = applyFilters(userVisibleTickets());
+      rows.innerHTML = tks.map(t=>
+        `<tr class="border-b">
+          <td class="py-2 pr-4 align-top font-mono">${t.id}</td>
+          <td class="py-2 pr-4 align-top">
+            <div class="font-semibold">${t.title}</div>
+            <div class="text-xs text-[var(--muted)]">${t.desc}</div>
+          </td>
+          <td class="py-2 pr-4 align-top">${t.requester}</td>
+          <td class="py-2 pr-4 align-top">${t.assignee}</td>
+          <td class="py-2 pr-4 align-top">${chip(t.status, t.statusColor)}</td>
+          <td class="py-2 pr-4 align-top">${chip(t.prio, t.prioColor)}</td>
+          <td class="py-2 pr-4 align-top">${fmtDate(t.due_date)}</td>
+          <td class="py-2 pr-4 align-top font-mono">${t.dut||'-'}</td>
+          <td class="py-2 pr-4 align-top">
+            <button class="px-3 py-1 rounded-lg border hover:bg-gray-50" data-open="${t.id}"><i class="fa-regular fa-eye mr-1"></i>Details</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    // Sorting
+    els('[data-sort]').forEach(btn=>btn.addEventListener('click',()=>{
+      const k = btn.dataset.sort;
+      state.sort.dir = (state.sort.key===k && state.sort.dir==='asc')? 'desc':'asc';
+      state.sort.key = k; renderTickets();
+    }));
+
+    // Filters
+    el('#q').addEventListener('input', (e)=>{state.filters.q = e.target.value; renderTickets();});
+    el('#fStatus').addEventListener('change', (e)=>{state.filters.status = e.target.value; renderTickets();});
+    el('#fPrio').addEventListener('change', (e)=>{state.filters.prio = e.target.value; renderTickets();});
+
+    // CSV Export
+    el('#btnExportCSV').addEventListener('click',()=>{
+      const tks = applyFilters(userVisibleTickets());
+      const cols = ['id','title','requester','assignee','status','prio','due_date','dut'];
+      const lines = [cols.join(',')].concat(tks.map(t=> cols.map(c=>`"${String(t[c]||'').replaceAll('"','\\"')}"`).join(',')));
+      const blob = new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='tickets.csv'; a.click();
+    });
+
+    // ---------- Ticket Modal ----------
+    document.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-open]');
+      if(!btn) return;
+      const id = btn.dataset.open;
+      const t = state.tickets.find(x=>x.id===id);
+      if(!hasAccess(state.user, t)) return showToast('error','Kein Zugriff auf dieses Ticket.');
+      openModal(t);
+    });
+
+    function openModal(t){
+      el('#modalTitle').textContent = `${t.id} — ${t.title}`;
+      el('#modalBody').innerHTML = `
+        <div class="grid md:grid-cols-2 gap-2">
+          <div><span class="text-[var(--muted)]">Requester:</span> ${t.requester}</div>
+          <div><span class="text-[var(--muted)]">Assignee:</span> ${t.assignee}</div>
+          <div><span class="text-[var(--muted)]">Status:</span> ${chip(t.status,t.statusColor)}</div>
+          <div><span class="text-[var(--muted)]">Prio:</span> ${chip(t.prio,t.prioColor)}</div>
+          <div class="md:col-span-2"><span class="text-[var(--muted)]">Beschreibung:</span> ${t.desc}</div>
+          <div><span class="text-[var(--muted)]">Fällig:</span> ${fmtDate(t.due_date)}</div>
+          <div><span class="text-[var(--muted)]">Kategorie:</span> ${t.category}</div>
+          <div><span class="text-[var(--muted)]">DUT:</span> <span class="font-mono">${t.dut||'-'}</span></div>
+        </div>`;
+      el('#modalTags').innerHTML = (t.tags||[]).map(tag=>`<span class="chip chip-blue">#${tag}</span>`).join('');
+
+      const me = `${state.user.first_name} ${state.user.last_name}`;
+      const mayUpdate = can('tickets.update') && ( state.user.role_id<=2 || state.user.role_id===4 || (state.user.role_id===3 && t.assignee===me) );
+      const mayAssign = can('tickets.assign');
+      const mayDelete = can('tickets.delete');
+      const actions = [];
+      if(mayUpdate){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-gray-50' data-act='edit' data-id='${t.id}'><i class='fa-solid fa-pen mr-1'></i>Bearbeiten</button>`); }
+      if(mayAssign){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-gray-50' data-act='assign' data-id='${t.id}'><i class='fa-solid fa-user-plus mr-1'></i>Zuweisen</button>`); }
+      if(mayDelete){ actions.push(`<button class='px-3 py-2 rounded-lg border hover:bg-red-50 text-red-600 border-red-200' data-act="delete" data-id='${t.id}'><i class='fa-solid fa-trash mr-1'></i>Löschen</button>`); }
+      el('#actionBtns').innerHTML = actions.join('') || '<div class="text-[var(--muted)]">Keine Aktionen verfügbar</div>';
+      el('#btnSaveChanges').classList.toggle('hidden', !mayUpdate);
+
+      el('#modal').classList.remove('hidden');
+    }
+
+    el('#btnCloseModal').addEventListener('click',()=> el('#modal').classList.add('hidden'));
+    el('#btnCloseModal2').addEventListener('click',()=> el('#modal').classList.add('hidden'));
+
+    document.addEventListener('click',(e)=>{
+      const a = e.target.closest('[data-act]'); if(!a) return;
+      const id = a.dataset.id; const idx = state.tickets.findIndex(x=>x.id===id);
+      const t = state.tickets[idx];
+      if(!hasAccess(state.user, t)) return showToast('error','Kein Zugriff.');
+      switch(a.dataset.act){
+        case 'edit': showToast('info','Bearbeitungsmodus (Demo).'); break;
+        case 'assign':
+          t.assignee = `${state.user.first_name} ${state.user.last_name}`;
+          showToast('success','Ticket übernommen.'); renderAll(); openModal(t); break;
+        case 'delete':
+          if(!can('tickets.delete')) return showToast('error','Keine Berechtigung.');
+          state.tickets.splice(idx,1); showToast('success','Ticket gelöscht.'); el('#modal').classList.add('hidden'); renderAll(); break;
+      }
+    });
+
+    // File upload simulation
+    const drop = el('#dropZone'); const fileInput = el('#fileInput'); const fileList = el('#fileList');
+    drop.addEventListener('click',()=>fileInput.click());
+    drop.addEventListener('dragover',e=>{e.preventDefault(); drop.classList.add('ring-2','ring-[var(--brand)]/40');});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('ring-2','ring-[var(--brand)]/40'));
+    drop.addEventListener('drop',e=>{e.preventDefault(); drop.classList.remove('ring-2','ring-[var(--brand)]/40'); handleFiles(e.dataTransfer.files);});
+    fileInput.addEventListener('change',e=>handleFiles(e.target.files));
+    function validateFile(f){ const ok = f.size<=10*1024*1024; if(!ok) showToast('warning', `${f.name} ist größer als 10 MB`); return ok; }
+    function handleFiles(files){
+      [...files].forEach(f=>{
+        if(!validateFile(f)) return; const li=document.createElement('li'); li.textContent=`${f.name} — Upload 0%`; fileList.appendChild(li);
+        let p=0; const iv=setInterval(()=>{ p+=10; li.textContent=`${f.name} — Upload ${p}%`; if(p>=100){ clearInterval(iv); li.textContent=`${f.name} — Fertig`; showToast('success', `${f.name} hochgeladen`); } }, 120);
+      });
+    }
+
+    // ---------- Create ----------
+    function renderCreate(){
+      const prioSel = el('#createForm select[name="prio"]'); if(!prioSel.dataset.filled){ prioSel.innerHTML = priorities.map(p=>`<option>${p.name}</option>`).join(''); prioSel.dataset.filled='1';}
+      // roles multi
+      const allowRoles = el('#createForm select[name="allow_roles"]'); if(!allowRoles.dataset.filled){
+        allowRoles.innerHTML = Object.keys(roles).map(id=>`<option value="${id}">${roles[id].name}</option>`).join('');
+        allowRoles.dataset.filled='1';
+      }
+      const allowUsers = el('#createForm select[name="allow_users"]'); if(!allowUsers.dataset.filled){
+        allowUsers.innerHTML = demoUsers.map(u=>`<option value="${u.id}">${u.first_name} ${u.last_name}</option>`).join('');
+        allowUsers.dataset.filled='1';
+      }
+      const allowed = can('tickets.create');
+      el('#btnCreateTicket').disabled = !allowed;
+      el('#btnCreateTicket').classList.toggle('opacity-50', !allowed);
+    }
+
+    el('#btnCreateTicket').addEventListener('click',()=>{
+      if(!can('tickets.create')) return showToast('error','Keine Berechtigung zum Erstellen.');
+      const f = el('#createForm');
+      const me = `${state.user.first_name} ${state.user.last_name}`;
+      const id = randomId();
+      const prioName = f.prio.value;
+      const prColor = priorities.find(p=>p.name===prioName).color;
+      const allowRoles = [...f.allow_roles.options].filter(o=>o.selected).map(o=>+o.value);
+      const allowUsers = [...f.allow_users.options].filter(o=>o.selected).map(o=>+o.value);
+
+      const t = {
+        id,
+        title: f.title.value.trim()||'Ohne Titel',
+        desc: f.desc.value.trim(),
+        prio: prioName, prioColor: prioName==='Kritisch' ? '#dc2626' : prioName==='Hoch' ? '#ea580c' : prioName==='Normal' ? '#059669' : '#6b7280',
+        status: 'Neu', statusColor: statuses[0].color,
+        category: f.category.value.trim()||'-',
+        requester: me, assignee: 'Nicht zugewiesen',
+        created_at: new Date().toISOString(),
+        due_date: f.due.value? new Date(f.due.value).toISOString(): '',
+        tags: (f.tags.value||'').split(',').map(s=>s.trim()).filter(Boolean),
+        dut: f.dut.value.trim() || '',
+        allowed_roles: allowRoles.length? allowRoles : [state.user.role_id],
+        allowed_users: allowUsers
+      };
+      state.tickets.unshift(t); f.reset(); renderAll(); showToast('success','Ticket erstellt.');
+    });
+
+    // ---------- Admin ----------
+    function renderAdmin(){
+      const body = el('#userRows');
+      if(!can('users.read')){ body.innerHTML = '<tr><td colspan="3" class="py-3 text-[var(--muted)]">Keine Berechtigung.</td></tr>'; return; }
+      body.innerHTML = demoUsers.map(u=>`<tr class="border-b"><td class="py-2 pr-4">${u.id}</td><td class="py-2 pr-4">${u.first_name} ${u.last_name}</td><td class="py-2 pr-4">${u.role_name}</td></tr>`).join('');
+    }
+
+    // ---------- Render All ----------
+    function renderAll(){ renderDashboard(); renderTickets(); renderCreate(); if(!el('#view-admin').classList.contains('hidden')) renderAdmin(); renderCharts(); }
+
+    // ---------- Init ----------
+    renderLogin();
+  </script>
+</body>
+</html>
